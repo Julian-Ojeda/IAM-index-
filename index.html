@@ -1,0 +1,533 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Simulador de Eficiencia Eólica e Inclinación de Aspas</title>
+    <style>
+        :root {
+            --bg-color: #f8fafc;
+            --card-bg: #ffffff;
+            --text-main: #0f172a;
+            --text-muted: #64748b;
+            --accent: #2563eb;
+            --accent-light: #dbeafe;
+            --border: #e2e8f0;
+            --success: #10b981;
+            --danger: #ef4444;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+        }
+
+        body {
+            background-color: var(--bg-color);
+            color: var(--text-main);
+            padding: 2rem 1rem;
+            display: flex;
+            justify-content: center;
+        }
+
+        .container {
+            width: 100%;
+            max-width: 1100px;
+            background: var(--card-bg);
+            border-radius: 16px;
+            box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.05), 0 8px 10px -6px rgba(0, 0, 0, 0.05);
+            padding: 2rem;
+        }
+
+        header {
+            margin-bottom: 2rem;
+            border-bottom: 1px solid var(--border);
+            padding-bottom: 1rem;
+        }
+
+        header h1 {
+            font-size: 1.8rem;
+            font-weight: 700;
+            color: var(--text-main);
+        }
+
+        header p {
+            color: var(--text-muted);
+            margin-top: 0.25rem;
+            font-size: 0.95rem;
+        }
+
+        .layout {
+            display: grid;
+            grid-template-columns: 1fr;
+            gap: 2rem;
+        }
+
+        @media (min-width: 768px) {
+            .layout {
+                grid-template-columns: 350px 1fr;
+            }
+        }
+
+        .controls-panel {
+            display: flex;
+            flex-direction: column;
+            gap: 1.5rem;
+        }
+
+        .control-group {
+            display: flex;
+            flex-direction: column;
+            gap: 0.5rem;
+            background: #f1f5f9;
+            padding: 1rem;
+            border-radius: 8px;
+        }
+
+        .control-label {
+            display: flex;
+            justify-content: space-between;
+            font-size: 0.9rem;
+            font-weight: 600;
+            color: var(--text-main);
+        }
+
+        .control-label span.value {
+            color: var(--accent);
+            font-family: monospace;
+            font-size: 1rem;
+        }
+
+        input[type="range"] {
+            width: 100%;
+            accent-color: var(--accent);
+            cursor: pointer;
+        }
+
+        .help-text {
+            font-size: 0.75rem;
+            color: var(--text-muted);
+            line-height: 1.3;
+        }
+
+        .visualization-panel {
+            display: flex;
+            flex-direction: column;
+            gap: 1.5rem;
+        }
+
+        .dashboard-cards {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+            gap: 1rem;
+        }
+
+        .card {
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            padding: 1rem;
+            background: #fff;
+            text-align: center;
+        }
+
+        .card-title {
+            font-size: 0.8rem;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            color: var(--text-muted);
+            margin-bottom: 0.5rem;
+        }
+
+        .card-value {
+            font-size: 1.4rem;
+            font-weight: 700;
+        }
+
+        .canvas-container {
+            position: relative;
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            overflow: hidden;
+            background: #ffffff;
+        }
+
+        canvas {
+            display: block;
+            width: 100%;
+            height: 300px;
+        }
+
+        .blade-visualization {
+            display: grid;
+            grid-template-columns: 1fr 120px;
+            gap: 1rem;
+            align-items: center;
+            background: #f8fafc;
+            padding: 1rem;
+            border-radius: 12px;
+            border: 1px dashed var(--border);
+        }
+
+        .blade-desc h3 {
+            font-size: 1rem;
+            margin-bottom: 0.25rem;
+        }
+
+        .blade-desc p {
+            font-size: 0.85rem;
+            color: var(--text-muted);
+        }
+
+        .turbine-graphic {
+            width: 120px;
+            height: 120px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            position: relative;
+        }
+
+        /* Representación de perfil de aspa interactivo */
+        .blade-profile {
+            width: 80px;
+            height: 16px;
+            background: linear-gradient(90deg, var(--accent) 0%, #60a5fa 100%);
+            border-radius: 50% 20% 20% 50%;
+            position: absolute;
+            transform-origin: center center;
+            transition: transform 0.1s ease-out;
+            box-shadow: 0 4px 6px -1px rgba(0,0,0,0.1);
+        }
+
+        .wind-indicator {
+            position: absolute;
+            left: -10px;
+            font-size: 1.2rem;
+            animation: blow 1s infinite linear;
+        }
+
+        @keyframes blow {
+            0% { transform: translateX(0); opacity: 0.3; }
+            50% { transform: translateX(5px); opacity: 1; }
+            100% { transform: translateX(10px); opacity: 0.3; }
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <header>
+        <h1>Simulador Matemático de Aerogenerador</h1>
+        <p>Modelado de velocidad del viento: f(x) = A · cos(B·x + C) + D</p>
+    </header>
+
+    <div class="layout">
+        <div class="controls-panel">
+            <div class="control-group">
+                <div class="control-label">
+                    <span>Amplitud (A)</span>
+                    <span class="value" id="valA">2.0</span>
+                </div>
+                <input type="range" id="paramA" min="0.5" max="5.0" step="0.1" value="2.0">
+                <p class="help-text">Modifica la intensidad extrema de las ráfagas de viento.</p>
+            </div>
+
+            <div class="control-group">
+                <div class="control-label">
+                    <span>Frecuencia (B)</span>
+                    <span class="value" id="valB">0.33</span>
+                </div>
+                <input type="range" id="paramB" min="0.1" max="1.5" step="0.01" value="0.33">
+                <p class="help-text">Afecta al período (T = 2π/B). El valor original es 1/3 ≈ 0.33 (T = 6π).</p>
+            </div>
+
+            <div class="control-group">
+                <div class="control-label">
+                    <span>Fase (C)</span>
+                    <span class="value" id="valC">1.57</span>
+                </div>
+                <input type="range" id="paramC" min="0" max="6.28" step="0.05" value="1.57">
+                <p class="help-text">Desplazamiento horizontal temporal. El original es π/2 ≈ 1.57.</p>
+            </div>
+
+            <div class="control-group">
+                <div class="control-label">
+                    <span>Desplazamiento (D)</span>
+                    <span class="value" id="valD">2.0</span>
+                </div>
+                <input type="range" id="paramD" min="-3.0" max="4.0" step="0.5" value="2.0">
+                <p class="help-text">Original: -2 (valores negativos). Recomendado para eficiencia: +2.</p>
+            </div>
+
+            <div class="control-group" style="background: var(--accent-light);">
+                <div class="control-label">
+                    <span>Momento Actual (x)</span>
+                    <span class="value" id="valX" style="color:var(--accent)">0.00 s</span>
+                </div>
+                <input type="range" id="paramX" min="0" max="25" step="0.1" value="0">
+                <p class="help-text" style="color: var(--text-main)">Mueve este deslizador para evaluar un instante específico en la gráfica.</p>
+            </div>
+        </div>
+
+        <div class="visualization-panel">
+            <div class="dashboard-cards">
+                <div class="card">
+                    <div class="card-title">Velocidad Viento</div>
+                    <div class="card-value" id="dashWind">0.00 m/s</div>
+                </div>
+                <div class="card">
+                    <div class="card-title">Comportamiento</div>
+                    <div class="card-value" id="dashState" style="font-size:1.1rem;">Estable</div>
+                </div>
+                <div class="card" style="border-color: var(--accent);">
+                    <div class="card-title" style="color: var(--accent); font-weight: bold;">Ángulo Óptimo Aspa</div>
+                    <div class="card-value" id="dashAngle" style="color: var(--accent);">0.0°</div>
+                </div>
+            </div>
+
+            <div class="canvas-container">
+                <canvas id="graphCanvas"></canvas>
+            </div>
+
+            <div class="blade-visualization">
+                <div class="blade-desc">
+                    <h3>Perfil de Inclinación de la Pala (Pitch Control)</h3>
+                    <p id="pitchExplanation">A vientos máximos el ángulo tiende a 0° para captar la máxima energía. A vientos mínimos se inclina para reducir resistencia o frenar de forma segura.</p>
+                </div>
+                <div class="turbine-graphic">
+                    <div class="wind-indicator">➔</div>
+                    <div class="blade-profile" id="bladeVisual"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    // Elementos del DOM
+    const paramA = document.getElementById('paramA');
+    const paramB = document.getElementById('paramB');
+    const paramC = document.getElementById('paramC');
+    const paramD = document.getElementById('paramD');
+    const paramX = document.getElementById('paramX');
+
+    const valA = document.getElementById('valA');
+    const valB = document.getElementById('valB');
+    const valC = document.getElementById('valC');
+    const valD = document.getElementById('valD');
+    const valX = document.getElementById('valX');
+
+    const dashWind = document.getElementById('dashWind');
+    const dashState = document.getElementById('dashState');
+    const dashAngle = document.getElementById('dashAngle');
+    const bladeVisual = document.getElementById('bladeVisual');
+    const canvas = document.getElementById('graphCanvas');
+    const ctx = canvas.getContext('2d');
+
+    // Configuración de dimensiones fijas internas del Canvas para evitar distorsiones
+    function resizeCanvas() {
+        canvas.width = canvas.parentElement.clientWidth;
+        canvas.height = 300;
+    }
+
+    // Lógica matemática y simulación
+    function updateSimulation() {
+        // Obtención de parámetros numéricos
+        const A = parseFloat(paramA.value);
+        const B = parseFloat(paramB.value);
+        const C = parseFloat(paramC.value);
+        const D = parseFloat(paramD.value);
+        const xCurrent = parseFloat(paramX.value);
+
+        // Actualizar etiquetas de los controles
+        valA.innerText = A.toFixed(1);
+        valB.innerText = B.toFixed(2);
+        valC.innerText = C.toFixed(2);
+        valD.innerText = D.toFixed(1);
+        valX.innerText = xCurrent.toFixed(1) + " s";
+
+        // Ajustar límites dinámicos del gráfico basados en los períodos teóricos
+        const period = (2 * Math.PI) / B;
+        paramX.max = (period * 1.5).toFixed(1); // El slider se adapta al tamaño de la onda
+
+        // Cálculo de la función en el instante x elegido: f(x) = A * cos(B*x + C) + D
+        const windSpeed = A * Math.cos(B * xCurrent + C) + D;
+        
+        // Derivada analítica para determinar crecimiento/decrecimiento: f'(x) = -A * B * sin(B*x + C)
+        const derivative = -A * B * Math.sin(B * xCurrent + C);
+
+        // Definición de máximos y mínimos absolutos posibles del modelo actual
+        const maxPossibleWind = A + D;
+        const minPossibleWind = -A + D;
+
+        // --- CÁLCULO DEL ÁNGULO ÓPTIMO DE LAS ASPAS (PITCH CONTROL) ---
+        // En ingeniería eólica, el ángulo óptimo (fine pitch) busca el equilibrio aerodinámico.
+        // Si el viento es máximo, el aspa se coloca con perfil ideal (0 grados) para máxima transferencia de energía.
+        // Si el viento es mínimo o negativo (inútil), el aspa se pliega o gira (hasta 45°) para evitar pérdidas estructurales.
+        let optimalAngle = 0;
+        if (maxPossibleWind !== minPossibleWind) {
+            // Regla matemática: a mayor velocidad relativa, menor ángulo de ataque (más plano al viento útil)
+            const normalizedVelocity = (windSpeed - minPossibleWind) / (maxPossibleWind - minPossibleWind);
+            optimalAngle = (1 - normalizedVelocity) * 45; // Escala de 0° (viento máx) a 45° (viento mín)
+        }
+
+        // Si el viento calculado es negativo, el modelo es físicamente inviable en ese instante (Alerta estructural)
+        if (windSpeed < 0) {
+            optimalAngle = 90; // Bandera de seguridad (Aspas completamente en bandera / frenadas)
+        }
+
+        // Actualizar Dashboard escrito
+        dashWind.innerText = windSpeed.toFixed(2) + " m/s";
+        if (windSpeed < 0) {
+            dashWind.style.color = "var(--danger)";
+        } else {
+            dashWind.style.color = "var(--text-main)";
+        }
+
+        // Interpretación de la derivada (Sección 1.d de tu informe)
+        if (windSpeed < 0) {
+            dashState.innerText = "Inviable (f(x) < 0)";
+            dashState.style.color = "var(--danger)";
+        } else if (Math.abs(derivative) < 0.05) {
+            if (Math.cos(B * xCurrent + C) > 0) {
+                dashState.innerText = "Máximo Éxito";
+                dashState.style.color = "var(--success)";
+            } else {
+                dashState.innerText = "Mínimo Crítico";
+                dashState.style.color = "var(--text-muted)";
+            }
+        } else if (derivative > 0) {
+            dashState.innerText = "Creciente ↗";
+            dashState.style.color = "var(--success)";
+        } else {
+            dashState.innerText = "Decreciente ↘";
+            dashState.style.color = "var(--text-muted)";
+        }
+
+        dashAngle.innerText = optimalAngle.toFixed(1) + "°";
+
+        // Actualizar elemento visual del aspa (rotación CSS)
+        bladeVisual.style.transform = `rotate(${-optimalAngle}deg)`;
+
+        // --- RENDERIZADO DE LA GRÁFICA EN CANVAS ---
+        drawGraph(A, B, C, D, xCurrent, windSpeed);
+    }
+
+    function drawGraph(A, B, C, D, xCurrent, currentY) {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+        const width = canvas.width;
+        const height = canvas.height;
+        
+        // Configuración de escalas de dibujo
+        const padding = 40;
+        const graphWidth = width - padding * 2;
+        const graphHeight = height - padding * 2;
+
+        // Rango del eje X (Tiempo en segundos)
+        const xMaxTeorico = parseFloat(paramX.max);
+        
+        // Rango dinámico del eje Y (Basado en la amplitud y desplazamiento máximos posibles)
+        const yMaxTeorico = Math.max(5, Math.abs(A) + Math.abs(D) + 1);
+        const yMinTeorico = Math.min(-5, -Math.abs(A) + Math.abs(D) - 1);
+
+        // Funciones de mapeo matemático de coordenadas del modelo a píxeles en pantalla
+        function getPixelX(valX) {
+            return padding + (valX / xMaxTeorico) * graphWidth;
+        }
+        function getPixelY(valY) {
+            const rangeY = yMaxTeorico - yMinTeorico;
+            const ratioY = (valY - yMinTeorico) / rangeY;
+            return height - padding - ratioY * graphHeight; // Invertido porque en Canvas el origen 0,0 es arriba-izquierda
+        }
+
+        // Dibujar líneas de referencia de fondo (Ejes cartesianos)
+        ctx.strokeStyle = "#cbd5e1";
+        ctx.lineWidth = 1;
+        
+        // Línea Base Eje X = 0 (Si está en el rango visible)
+        if (0 >= yMinTeorico && 0 <= yMaxTeorico) {
+            ctx.beginPath();
+            ctx.moveTo(padding, getPixelY(0));
+            ctx.lineTo(width - padding, getPixelY(0));
+            ctx.stroke();
+            
+            ctx.fillStyle = varColor('--text-muted');
+            ctx.font = "10px sans-serif";
+            ctx.fillText("Eje X (0 m/s)", padding - 35, getPixelY(0) + 4);
+        }
+
+        // Dibujar la curva matemática continua
+        ctx.beginPath();
+        ctx.lineWidth = 3;
+        ctx.strokeStyle = "var(--accent)";
+        
+        for (let px = 0; px <= graphWidth; px++) {
+            // Convertir píxel a valor 'x' temporal
+            const xVal = (px / graphWidth) * xMaxTeorico;
+            const yVal = A * Math.cos(B * xVal + C) + D;
+            
+            const cx = padding + px;
+            const cy = getPixelY(yVal);
+            
+            if (px === 0) {
+                ctx.moveTo(cx, cy);
+            } else {
+                ctx.lineTo(cx, cy);
+            }
+        }
+        ctx.stroke();
+
+        // Dibujar el marcador del Instante temporal Evaluado (Punto flotante indicador)
+        const markerX = getPixelX(xCurrent);
+        const markerY = getPixelY(currentY);
+
+        // Línea vertical punteada indicadora de tiempo
+        ctx.setLineDash([4, 4]);
+        ctx.strokeStyle = "var(--text-muted)";
+        ctx.beginPath();
+        ctx.moveTo(markerX, padding);
+        ctx.lineTo(markerX, height - padding);
+        ctx.stroke();
+        ctx.setLineDash([]); // Quitar punteado
+
+        // Dibujar el nodo (círculo) del valor del punto exacto
+        ctx.beginPath();
+        ctx.arc(markerX, markerY, 7, 0, 2 * Math.PI);
+        ctx.fillStyle = currentY < 0 ? "var(--danger)" : "var(--success)";
+        ctx.fill();
+        ctx.strokeStyle = "#ffffff";
+        ctx.lineWidth = 2;
+        ctx.stroke();
+
+        // Leyendas informativas flotantes sobre los ejes
+        ctx.fillStyle = "var(--text-main)";
+        ctx.font = "bold 11px sans-serif";
+        ctx.fillText(`t = ${xCurrent.toFixed(1)}s`, markerX - 15, height - padding + 15);
+    }
+
+    // Función auxiliar para leer variables CSS directamente en JavaScript
+    function varColor(name) {
+        return getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+    }
+
+    // Vinculación de listeners de eventos para que se actualice al arrastrar sliders
+    [paramA, paramB, paramC, paramD, paramX].forEach(input => {
+        input.addEventListener('input', updateSimulation);
+    });
+
+    // Controlar el redimensionamiento de pantalla
+    window.addEventListener('resize', () => {
+        resizeCanvas();
+        updateSimulation();
+    });
+
+    // Inicialización del simulador al arrancar la página
+    resizeCanvas();
+    updateSimulation();
+</script>
+
+</body>
+</html>
